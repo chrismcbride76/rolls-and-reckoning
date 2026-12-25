@@ -180,7 +180,7 @@
   // -------------------------------------------------------------------
   //  LEVEL BUILDER (positions defined in beats, scaled by pixelsPerBeat)
   // -------------------------------------------------------------------
-  function buildLevel(gdSpeed, isEasy) {
+  function buildLevel(gdSpeed, isEasy, isKid = false) {
     const ppb = BASE_PPB * gdSpeed;
     const bx = (b) => b * ppb;
     const rowTop = (r) => GROUND_Y - (r + 1) * TILE;
@@ -264,6 +264,51 @@
     const addBanner = (beat, text, sub = '') => {
       banners.push({ beat, x: bx(beat), text, sub });
     };
+
+    // ===============================================================
+    //  KID MODE (SUPER EASY): Bright, well-spaced simple jumps & wide ship!
+    //  No tight corridors, no gravity flips, lots of shiny Rolls!
+    // ===============================================================
+    if (isKid) {
+      addBanner(5.0, 'STEREO ROLLS', 'PRESS SPACE TO JUMP!');
+      addFloorSpike(10.0, 1);
+      addRoll(0, 13.5, GROUND_Y - 78, false);
+      addFloorSpike(17.0, 1);
+
+      // Gentle staircase with Roll
+      addFloorBlock(22.0, 2.2, 0, 1);
+      addFloorBlock(25.0, 2.4, 1, 1);
+      addRoll(1, 26.2, rowTop(1) - 52, false);
+
+      addFloorSpike(31.5, 1);
+      addPad(36.0, GROUND_Y, false);
+      addRoll(2, 37.5, GROUND_Y - 130, false);
+
+      // Wide, bright Sleigh Ship section (plenty of room!)
+      addPortal(42.0, 'ship');
+      addBanner(44.5, 'SLEIGH SHIP', 'HOLD SPACE TO FLY!');
+      addFloorBlock(49.0, 1.5, 0, 1);
+      addRoll(3, 51.5, 210, false);
+      addCeilBlock(55.0, 1.5, 1);
+      addRoll(4, 58.0, 250, false);
+      addFloorBlock(61.5, 1.5, 0, 1);
+      addRoll(99, 64.5, 190, true); // Easy-to-grab Golden Roll!
+      addPortal(68.0, 'cube');
+
+      // Fun Finale Cube Run!
+      addBanner(70.5, 'GRAND FINALE', 'ALMOST THERE!');
+      addFloorSpike(74.5, 1);
+      addRoll(5, 78.0, GROUND_Y - 78, false);
+      addFloorSpike(81.5, 1);
+      addPad(86.0, GROUND_Y, false);
+
+      return {
+        ppb,
+        scrollSpeed: ppb * (BPM / 60),
+        endX: bx(94),
+        blocks, spikes, saws, pads, orbs, portals, rolls, checkpoints, banners
+      };
+    }
 
     // ===============================================================
     //  SECTION 1 (Beats 0–32): STEREO ROLLS (Cube intro)
@@ -686,7 +731,7 @@
     const diff = G.diff();
     const isPractice = !!diff.gdPractice;
     const isEasy = diff.id === 'easy' || !!diff.kidMode;
-    const level = buildLevel(diff.gdSpeed || 1, isEasy);
+    const level = buildLevel(diff.gdSpeed || 1, isEasy, !!diff.kidMode);
 
     const particles = new G.Particles();
     const collectedRolls = new Set();
@@ -771,10 +816,12 @@
       if (dead || won || (G.debug && G.debug.god)) return;
       if (diff.kidMode) {
         if (kidBubble > 0) return;
-        kidBubble = 1.0;
+        kidBubble = 1.25;
         if (mode === 'cube') {
-          vy = -560 * gravDir;
+          vy = -650 * gravDir;
           grounded = false;
+        } else {
+          vy = py > 240 ? -240 : 240;
         }
         G.sfx('bounce');
         particles.emit(px + PLAYER_SIZE / 2, py + PLAYER_SIZE / 2, {
@@ -1549,6 +1596,39 @@
         // Difficulty / Practice badge top-right
         const tag = diff.kidMode ? 'SUPER EASY' : (isPractice ? 'PRACTICE MODE' : diff.label.toUpperCase());
         G.text(tag, G.W - 12, 14, { size: 9, align: 'right', color: diff.kidMode ? diff.color : (isPractice ? '#55ff88' : diff.color) });
+
+        // Kid-Mode big pulsing "PRESS SPACE TO JUMP!" prompt before spikes + bottom guide banner
+        if (diff.kidMode && !won) {
+          const camX = px - PLAYER_SCREEN_X;
+          let upcomingSpike = null;
+          if (mode === 'cube') {
+            for (const sp of level.spikes) {
+              const distAhead = sp.x - (px + PLAYER_SIZE);
+              if (distAhead > -12 && distAhead < level.ppb * 2.4) {
+                upcomingSpike = sp;
+                break;
+              }
+            }
+          }
+          if (upcomingSpike) {
+            const pulseS = 0.8 + 0.2 * Math.sin(G.time * 16);
+            const promptW = 360, promptH = 40;
+            const prx = Math.round(G.W / 2 - promptW / 2), pry = 74;
+            c.save();
+            c.fillStyle = 'rgba(20, 10, 42, 0.92)';
+            c.fillRect(prx, pry, promptW, promptH);
+            c.strokeStyle = '#ffd23f';
+            c.lineWidth = 3;
+            c.strokeRect(prx, pry, promptW, promptH);
+            G.text('PRESS SPACE TO JUMP!', G.W / 2, pry + 12, {
+              size: 15, align: 'center', color: pulseS > 0.88 ? '#ffffff' : '#ffe566', ctx: c
+            });
+            c.restore();
+            G.drawKidGuide(c, 'Press SPACE to jump! Hold SPACE in the ship to fly!', upcomingSpike.x + 18, upcomingSpike.y - 38, camX, 0);
+          } else {
+            G.drawKidGuide(c, 'Press SPACE to jump! Hold SPACE in the ship to fly!');
+          }
+        }
 
         // Level Complete fanfare overlay
         if (won) {

@@ -1076,8 +1076,17 @@
           return;
         }
         if (ball.x < ARENA.left - r * 0.35 && ball.y > ARENA.goalTop) {
-          scoreGoal('sidepiece');
-          return;
+          if (diff.kidMode) {
+            // Kid-mode safety shield: Sidepiece NEVER scores on her!
+            ball.x = ARENA.left + r + 4;
+            ball.vx = Math.max(220, Math.abs(ball.vx) * 0.9);
+            ball.vy = -120;
+            G.sfx('bounce');
+            parts.emit(ARENA.left + 8, ball.y, { count: 10, color: ['#ff8ad8', '#5cc8ff', '#ffffff'], speed: 140, life: 0.35, size: 4 });
+          } else {
+            scoreGoal('sidepiece');
+            return;
+          }
         }
       }
 
@@ -1163,6 +1172,15 @@
       } else {
         ball.vx += bestNx * (isFlip ? 280 : 110);
         ball.vy += popNy * (isFlip ? 280 : 110);
+      }
+
+      // Kid-Mode helpful aim assist: gently push the ball toward the orange goal on the right!
+      if (diff.kidMode && car.id === 'ryan') {
+        const gx = ARENA.right + 20, gy = ARENA.goalTop + 72;
+        const gdx = gx - ball.x, gdy = gy - ball.y;
+        const gd = Math.max(1, Math.hypot(gdx, gdy));
+        ball.vx = Math.max(ball.vx, 220) + (gdx / gd) * 140;
+        ball.vy += (gdy / gd) * 70;
       }
 
       // Clamp max ball speed for playability
@@ -1286,6 +1304,21 @@
       const skill = diff.rlAI; // 0.3 Easy, 0.6 Normal, 0.85 Hard, 1.0 Steel
       const ctrl = { axisX: 0, axisY: 0, jumpPressed: false, boost: false, actionPressed: false };
       if (ai.stunTimer > 0) return ctrl;
+
+      // Kid-Mode: Sidepiece mostly sits back and cheers ("You got this!!"), never scores on her!
+      if (diff.kidMode) {
+        const restX = ARENA.right - 95;
+        if (Math.abs(ai.x - restX) > 28) {
+          ctrl.axisX = Math.sign(restX - ai.x);
+        }
+        ai.facing = -1;
+        aiBrain.thinkCd -= dt;
+        if (aiBrain.thinkCd <= 0) {
+          aiBrain.thinkCd = 2.4;
+          if (ai.onGround && Math.random() < 0.45) ctrl.jumpPressed = true; // cheerful little hop!
+        }
+        return ctrl;
+      }
 
       aiBrain.thinkCd -= dt;
       if (aiBrain.thinkCd <= 0) {
@@ -1498,12 +1531,12 @@
       // Banter timer
       banterTimer -= dt;
       if (banterTimer <= 0 && aiSpeech.timer <= 0) {
-        banterTimer = diff.kidMode ? 12 : 18;
+        banterTimer = diff.kidMode ? 7.5 : 18;
         sayAI(G.choice(diff.kidMode ? [
-          'You can do it!',
-          'Awesome driving!',
-          'Whoa, nice boost!',
-          'Grab the ? box for a Blue Shell!'
+          'You got this!!',
+          'Push the ball right -> into my orange goal!',
+          'Awesome driving!!',
+          'You got this!! Go Ryan!'
         ] : [
           "Bet you can't score without eating a roll first.",
           'Nice wheels, Ryan. Still losing tho.',
@@ -1903,6 +1936,18 @@
       } else if (phase === 'victory') {
         G.text('TOUCHDOWN!', W / 2, 118, { size: 40, align: 'center', color: '#ffd23f', ctx: c });
         G.text('RYAN WINS THE SHOWDOWN!', W / 2, 168, { size: 14, align: 'center', color: '#ffffff', ctx: c });
+      }
+
+      // 7. Kid-Mode Guidance Arrow & Instruction Banner
+      if (diff.kidMode && !completed) {
+        if (phase === 'victory' && cardPiece.active) {
+          G.drawKidGuide(c, 'YOU WON!! Drive into the golden Card Piece!', cardPiece.x, cardPiece.y);
+        } else if (phase === 'play' || phase === 'countdown') {
+          const distToBall = G.dist(ryan.x, ryan.y, ball.x, ball.y);
+          const tx = distToBall > 95 ? ball.x : ARENA.right - 10;
+          const ty = distToBall > 95 ? ball.y - 16 : ARENA.goalTop + 55;
+          G.drawKidGuide(c, 'Drive into the ball -> push it into the ORANGE goal on the right! (SPACE jump, C boost)', tx, ty);
+        }
       }
     }
 

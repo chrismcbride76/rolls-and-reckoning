@@ -211,9 +211,10 @@
     // 1. Surface height profile (gentle hills, flat around house)
     for (let x = 0; x < MW; x++) {
       let h = 24 + Math.round(Math.sin(x * 0.08) * 2 + Math.cos(x * 0.19) * 1.2);
-      if (x >= HOUSE_X1 - 4 && x <= HOUSE_X2 + 4) h = HOUSE_Y;
+      const flatRight = diff.kidMode ? HOUSE_X2 + 18 : HOUSE_X2 + 4;
+      if (x >= HOUSE_X1 - 4 && x <= flatRight) h = HOUSE_Y;
       else if (x >= HOUSE_X1 - 8 && x < HOUSE_X1 - 4) h = Math.round(G.lerp(h, HOUSE_Y, (x - (HOUSE_X1 - 8)) / 4));
-      else if (x > HOUSE_X2 + 4 && x <= HOUSE_X2 + 8) h = Math.round(G.lerp(HOUSE_Y, h, (x - (HOUSE_X2 + 4)) / 4));
+      else if (x > flatRight && x <= flatRight + 4) h = Math.round(G.lerp(HOUSE_Y, h, (x - flatRight) / 4));
       surfaceY[x] = G.clamp(h, 21, 27);
     }
 
@@ -266,7 +267,7 @@
 
     // 3. Natural starter cave entrances left & right of house
     carveTunnel(83, surfaceY[83], 24, -0.5, 0.9, 2.3);
-    carveTunnel(116, surfaceY[116], 26, 0.55, 0.85, 2.3);
+    if (!diff.kidMode) carveTunnel(116, surfaceY[116], 26, 0.55, 0.85, 2.3);
     // Connecting horizontal cavern tunnels
     carveTunnel(72, 39, 34, 1.3, 0.08, 2.5);
     carveTunnel(125, 44, 30, -1.2, 0.12, 2.4);
@@ -327,17 +328,17 @@
       placeVein(Math.floor(12 + rng() * (MW - 24)), Math.floor(43 + rng() * 14), GOLD, 3 + Math.floor(rng() * 3));
     }
 
-    // GUARANTEED reachable starter veins near both starter caves (especially shallow on Easy / Super Easy!)
+    // GUARANTEED reachable starter veins near both starter caves (right on the surface in kidMode!)
     const guaranteedCopper = diff.kidMode
-      ? [[89, 25], [90, 25], [109, 25], [110, 25], [81, 28], [82, 28], [118, 28], [119, 28]]
+      ? [[111, HOUSE_Y - 1], [111, HOUSE_Y], [89, 25], [90, 25]]
       : [[81, 28], [82, 28], [81, 29], [118, 28], [119, 28], [118, 29], [90, 30], [91, 30], [110, 30], [111, 30]];
     const guaranteedIron = diff.kidMode
-      ? [[88, 26], [89, 26], [110, 26], [111, 26], [80, 30], [118, 30]]
+      ? [[114, HOUSE_Y - 1], [114, HOUSE_Y], [88, 26], [89, 26]]
       : diff.id === 'easy'
       ? [[80, 32], [81, 32], [118, 32], [119, 32], [95, 34], [96, 34]]
       : [[77, 36], [78, 36], [77, 37], [120, 37], [121, 37], [120, 38], [98, 40], [99, 40]];
     const guaranteedGold = diff.kidMode
-      ? [[87, 27], [88, 27], [111, 27], [112, 27], [82, 32], [117, 32]]
+      ? [[117, HOUSE_Y - 1], [117, HOUSE_Y], [87, 27], [88, 27]]
       : diff.id === 'easy'
       ? [[82, 35], [83, 35], [117, 35], [118, 35]]
       : [[75, 45], [76, 45], [122, 46], [123, 46], [102, 48], [103, 48], [66, 49], [67, 49]];
@@ -375,11 +376,21 @@
     setTile(116, surfaceY[116] + 1, PLATFORM);
     setTile(117, surfaceY[117] + 1, PLATFORM);
 
-    // 7. Build Floating Sky Island + Stepping Cloud
-    // Stepping cloud (x = 119..125, y = 16) — helps grappling up in 2 crisp jumps/hooks
-    for (let x = 119; x <= 125; x++) {
-      setTile(x, 16, CLOUD);
-      if (x >= 120 && x <= 124) setTile(x, 17, CLOUD);
+    // 7. Build Floating Sky Island + Stepping Cloud (plus gentle cloud staircase in kidMode!)
+    if (diff.kidMode) {
+      const cloudSteps = [
+        [119, 121, 22], [121, 123, 20], [123, 125, 18], [125, 127, 16],
+        [127, 129, 14], [129, 131, 12], [130, 133, 10]
+      ];
+      for (const [cx1, cx2, cy] of cloudSteps) {
+        for (let x = cx1; x <= cx2; x++) setTile(x, cy, CLOUD);
+      }
+    } else {
+      // Stepping cloud (x = 119..125, y = 16) — helps grappling up in 2 crisp jumps/hooks
+      for (let x = 119; x <= 125; x++) {
+        setTile(x, 16, CLOUD);
+        if (x >= 120 && x <= 124) setTile(x, 17, CLOUD);
+      }
     }
     // Main Sky Island (x = 132..152, top at y = 9)
     for (let x = ISLAND_X1; x <= ISLAND_X2; x++) {
@@ -419,6 +430,7 @@
     // 9. Surface Trees & Flowers
     for (let x = 6; x < MW - 6; x += 4 + Math.floor(rng() * 5)) {
       if (x >= HOUSE_X1 - 3 && x <= HOUSE_X2 + 3) continue;
+      if (diff.kidMode && x >= HOUSE_X2 && x <= ISLAND_X1 + 2) continue; // keep surface ore & cloud stairs clear
       if (x >= 117 && x <= 127) continue; // keep stepping cloud clear
       if (Math.abs(x - 83) < 4 || Math.abs(x - 116) < 4 || Math.abs(x - 45) < 4) continue;
       const sy = surfaceY[x];
@@ -606,6 +618,9 @@
       if (needI > 0) parts.push(needI + ' Iron');
       if (needG > 0) parts.push(needG + ' Gold');
       if (inv.copper + inv.iron + inv.gold === 0) {
+        if (diff.kidMode) {
+          return 'Hey Ryan! Walk RIGHT outside to dig ' + parts.join(', ') + ', then come craft a Grappling Hook!';
+        }
         return 'Hey Ryan! Dig into the caves for ' + parts.join(', ') + ' to craft a Grappling Hook for the Sky Island!';
       }
       return 'Keep digging! Still need ' + parts.join(', ') + ' for the Grappling Hook.';
@@ -740,6 +755,17 @@
 
     function hurtPlayer(dmg, fromX) {
       if (player.invuln > 0 || player.dead || player.god || completed) return;
+      if (diff.kidMode) {
+        // Friendly playful bounce with 0 damage in Super Easy!
+        player.invuln = 0.9;
+        const dir = player.x >= fromX ? 1 : -1;
+        player.vx = dir * 150;
+        player.vy = -210;
+        G.sfx('bounce');
+        particles.emit(player.x, player.y - 20, { count: 10, color: ['#ff8ad8', '#ffd23f', '#ffffff'], speed: 120, life: 0.4, gravity: 180, size: 3 });
+        addPopup(player.x, player.y - 44, 'BOING!', '#ff8ad8');
+        return;
+      }
       player.hp -= dmg;
       player.invuln = 1.1;
       const dir = player.x >= fromX ? 1 : -1;
@@ -1017,11 +1043,12 @@
       const ay = G.input.axisY();
       if (ax !== 0) player.facing = ax;
 
-      // Workbench crafting: Up + Action near workbench (or just Action when holding Up, or pressing Action right on workbench if ready)
+      // Workbench crafting: Up + Action near workbench (or any Action/Confirm in kidMode)
       if (nearWorkbench() && canCraftHook() && (
         (G.input.down('up') && G.input.pressed('action')) ||
         (G.input.pressed('up') && G.input.down('action')) ||
-        G.input.pressed('confirm')
+        G.input.pressed('confirm') ||
+        (diff.kidMode && G.input.pressed('action'))
       )) {
         craftHook();
       }
@@ -1137,7 +1164,7 @@
             mine.soundT = 0;
           }
           const t = getTile(tgt.tx, tgt.ty);
-          const hard = (HARDNESS[t] || 0.4) / dcfg.mineSpeed;
+          const hard = diff.kidMode ? 0.12 : ((HARDNESS[t] || 0.4) / dcfg.mineSpeed);
           mine.progress += dt / hard;
           mine.soundT -= dt;
           if (mine.soundT <= 0) {
@@ -1865,13 +1892,57 @@
       const phaseCol = isNight() ? '#9bb8ff' : '#ffe570';
       G.text(phaseTxt, G.W - 12, player.maxHp > 10 ? 72 : 54, { size: 8, align: 'right', color: phaseCol, ctx });
 
-      // Bottom-left objective hint
-      let hint = 'Dig caves for Copper, Iron & Gold!';
-      if (inv.hasHook) hint = 'Head right & press C / Shift to grapple up to the Sky Island!';
-      else if (canCraftHook()) hint = 'Return to the Workbench & press UP + X to craft Grappling Hook!';
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(8, G.H - 26, Math.min(G.W - 16, G.measure(hint, 9) + 18), 20);
-      G.text(hint, 16, G.H - 20, { size: 9, color: '#ffe9b0', ctx });
+      // Kid-Mode Step-by-Step Guide (replaces small bottom-left hint in Super Easy)
+      if (diff.kidMode && !completed) {
+        if (inv.hasHook) {
+          G.drawKidGuide(
+            ctx,
+            'Step 3: Climb the clouds (SPACE to jump, C to grapple) to grab the red card!',
+            cardPiece.x, cardPiece.y, camX, camY
+          );
+        } else if (canCraftHook()) {
+          G.drawKidGuide(
+            ctx,
+            'Step 2: Walk back to Lillian and press UP + X to craft!',
+            WORKBENCH_TX * T + 8, (HOUSE_Y - 1) * T, camX, camY
+          );
+        } else {
+          // Point directly at the surface ore right of the house (fallback to nearest scan if already mined)
+          let wantTile = COPPER, oreName = 'Copper', surfTx = 111;
+          if (inv.copper >= dcfg.copper) {
+            if (inv.iron < dcfg.iron) { wantTile = IRON; oreName = 'Iron'; surfTx = 114; }
+            else { wantTile = GOLD; oreName = 'Gold'; surfTx = 117; }
+          }
+          let bestX = surfTx * T + 8;
+          let bestY = (HOUSE_Y - 1) * T + 8;
+          if (grid[idx(surfTx, HOUSE_Y - 1)] !== wantTile && grid[idx(surfTx, HOUSE_Y)] !== wantTile) {
+            let bestD = Infinity;
+            const ptx = Math.floor(player.x / T), pty = Math.floor(player.y / T);
+            for (let ty = Math.max(0, pty - 16); ty <= Math.min(MH - 1, pty + 16); ty++) {
+              for (let tx = Math.max(0, ptx - 32); tx <= Math.min(MW - 1, ptx + 32); tx++) {
+                if (grid[idx(tx, ty)] === wantTile) {
+                  const wx = tx * T + 8, wy = ty * T + 8;
+                  const d = G.dist(player.x, player.y - 16, wx, wy);
+                  if (d < bestD) { bestD = d; bestX = wx; bestY = wy; }
+                }
+              }
+            }
+          }
+          G.drawKidGuide(
+            ctx,
+            'Step 1: Walk RIGHT -> and hold X to dig the shiny ' + oreName + ' ore!',
+            bestX, bestY, camX, camY
+          );
+        }
+      } else {
+        // Bottom-left objective hint
+        let hint = 'Dig caves for Copper, Iron & Gold!';
+        if (inv.hasHook) hint = 'Head right & press C / Shift to grapple up to the Sky Island!';
+        else if (canCraftHook()) hint = 'Return to the Workbench & press UP + X to craft Grappling Hook!';
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(8, G.H - 26, Math.min(G.W - 16, G.measure(hint, 9) + 18), 20);
+        G.text(hint, 16, G.H - 20, { size: 9, color: '#ffe9b0', ctx });
+      }
     }
 
     // --------------------------------------------------------- scene lifecycle

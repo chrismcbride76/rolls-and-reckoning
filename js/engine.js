@@ -424,11 +424,112 @@
     }
   };
 
+  // ---- Kid-mode guidance overlay (bottom instruction pill + bouncing golden arrow)
+  // targetX/targetY are in world coordinates; camX/camY default to 0 for screen-space scenes.
+  G.drawKidGuide = (c, text, targetX = null, targetY = null, camX = 0, camY = 0) => {
+    if (!G.diff().kidMode) return;
+    c.save();
+
+    // 1. Bouncing golden arrow pointing at target (or clamped to screen edge if off-screen)
+    if (targetX != null && targetY != null) {
+      const sx = targetX - camX;
+      const sy = targetY - camY;
+      const bounce = Math.sin(G.time * 7.5) * 7;
+      const padX = 52, padTop = 64, padBot = 92;
+      const onScreen = sx >= padX && sx <= G.W - padX && sy >= padTop && sy <= G.H - padBot;
+
+      const drawArrowShape = (ax, ay, ang) => {
+        c.save();
+        c.translate(Math.round(ax), Math.round(ay));
+        c.rotate(ang);
+        // Soft golden glow
+        c.fillStyle = 'rgba(255, 210, 63, 0.28)';
+        c.beginPath();
+        c.arc(0, 0, 24, 0, Math.PI * 2);
+        c.fill();
+        // Bold arrow pointing along +X (rotated by ang)
+        c.beginPath();
+        c.moveTo(20, 0);
+        c.lineTo(2, -16);
+        c.lineTo(2, -7);
+        c.lineTo(-18, -7);
+        c.lineTo(-18, 7);
+        c.lineTo(2, 7);
+        c.lineTo(2, 16);
+        c.closePath();
+        c.fillStyle = '#ffd23f';
+        c.fill();
+        c.lineWidth = 3;
+        c.strokeStyle = '#1b1206';
+        c.stroke();
+        // Bright inner highlight
+        c.fillStyle = '#fff9c4';
+        c.fillRect(-13, -3, 16, 4);
+        c.restore();
+      };
+
+      if (onScreen) {
+        // Point downward right above the target
+        drawArrowShape(sx, sy - 34 + bounce, Math.PI / 2);
+      } else {
+        // Clamp to edge and point toward off-screen target
+        const ex = G.clamp(sx, padX, G.W - padX);
+        const ey = G.clamp(sy, padTop, G.H - padBot);
+        const ang = Math.atan2(sy - ey, sx - ex);
+        drawArrowShape(ex + Math.cos(ang) * bounce, ey + Math.sin(ang) * bounce, ang);
+      }
+    }
+
+    // 2. High-contrast bottom instruction pill (kept clear of bottom-right boost meter)
+    if (text) {
+      const size = 10;
+      const maxW = 700;
+      const lines = G.wrapText(text, maxW, size);
+      const lineH = size + 7;
+      const textW = Math.max(...lines.map((l) => G.measure(l, size)));
+      const padX = 18, padY = 10;
+      const pw = Math.min(maxW + padX * 2, textW + padX * 2);
+      const ph = lines.length * lineH + padY * 2 - 5;
+      const px = Math.round(G.W / 2 - pw / 2);
+      const py = Math.round(G.H - ph - 10);
+      const r = 12;
+
+      // Rounded pill background
+      c.beginPath();
+      c.moveTo(px + r, py);
+      c.lineTo(px + pw - r, py);
+      c.quadraticCurveTo(px + pw, py, px + pw, py + r);
+      c.lineTo(px + pw, py + ph - r);
+      c.quadraticCurveTo(px + pw, py + ph, px + pw - r, py + ph);
+      c.lineTo(px + r, py + ph);
+      c.quadraticCurveTo(px, py + ph, px, py + ph - r);
+      c.lineTo(px, py + r);
+      c.quadraticCurveTo(px, py, px + r, py);
+      c.closePath();
+      c.fillStyle = 'rgba(12, 16, 36, 0.92)';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = '#ffd23f';
+      c.stroke();
+
+      lines.forEach((l, i) => {
+        G.text(l, G.W / 2, py + padY + i * lineH, {
+          size,
+          align: 'center',
+          color: i === 0 ? '#ffe566' : '#ffffff',
+          ctx: c
+        });
+      });
+    }
+
+    c.restore();
+  };
+
   // ------------------------------------------------------------ difficulty
   G.DIFFS = {
     supereasy: { id: 'supereasy', label: 'Super Easy', color: '#ff8ad8', kidMode: true,
               checkpointDensity: 'high', hkMasks: 15, bossHpMult: 0.25, bossDamage: 1, enemyMult: 0.3,
-              celesteDashes: 3, celesteStamina: 4.0, gameSpeed: 0.72, gdSpeed: 0.65, gdPractice: true,
+              celesteDashes: 3, celesteStamina: 4.0, gameSpeed: 0.72, gdSpeed: 0.55, gdPractice: true,
               rlGoals: 1, rlAI: 0.12, rlTime: 300, skipAfter: 1, restartWorldOnDeath: false, terrariaNightMult: 0.2 },
     easy:   { id: 'easy', label: 'Easy', color: '#6fd36f', checkpointDensity: 'high', hkMasks: 9, bossHpMult: 0.5, bossDamage: 1, enemyMult: 0.6,
               celesteDashes: 2, celesteStamina: 2.0, gameSpeed: 0.85, gdSpeed: 0.75, gdPractice: true, rlGoals: 1, rlAI: 0.3, rlTime: 180,

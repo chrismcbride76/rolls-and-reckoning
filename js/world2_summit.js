@@ -131,6 +131,80 @@
     };
 
     // =================================================================
+    // SUPER EASY (KID MODE) — 4 super friendly horizontal rooms!
+    // Base Camp -> First Steps -> Aspen's Ledge -> The Summit
+    // =================================================================
+    if (diffId === 'supereasy') {
+      // Room 1: Base Camp — gentle hops right
+      addRoom({
+        id: 'base_camp', num: '01', title: 'BASE CAMP', gx: 0, gy: 0,
+        spawn: { tx: 5, ty: 22 },
+        build(g) {
+          openRight(g, 18, 22);
+          fillRect(g, 0, 23, 16, 4, '#');          // starting ground
+          fillRect(g, 19, 21, 8, 6, '#');          // gentle step up (3-tile gap)
+          put(g, 22, 18, 'R');                     // fun easy Roll!
+          fillRect(g, 30, 20, 7, 7, '#');          // next wide ledge
+          fillRect(g, 40, 23, 8, 4, '#');          // exit floor
+        }
+      });
+
+      // Room 2: First Steps — bouncy springs & dash crystal!
+      addRoom({
+        id: 'first_steps', num: '02', title: 'FIRST STEPS', gx: 1, gy: 0,
+        spawn: { tx: 3, ty: 22 },
+        build(g) {
+          openLeft(g, 18, 22);
+          openRight(g, 16, 20);
+          fillRect(g, 0, 23, 12, 4, '#');
+          put(g, 9, 22, 'S');                      // bouncy spring!
+          fillRect(g, 15, 17, 9, 10, '#');         // high safe island
+          put(g, 19, 14, 'R');
+          put(g, 27, 16, 'D');                     // dash crystal!
+          fillRect(g, 30, 19, 7, 8, '#');          // landing island
+          fillRect(g, 40, 21, 8, 6, '#');          // exit floor
+        }
+      });
+
+      // Room 3: Aspen's Ledge — cozy cat stop!
+      addRoom({
+        id: 'aspens_ledge', num: '03', title: "ASPEN'S LEDGE", gx: 2, gy: 0,
+        spawn: { tx: 3, ty: 20 },
+        npcs: [
+          { type: 'aspen', tx: 22, ty: 19, text: 'mrrp! Go right!' },
+          { type: 'lantern', tx: 19, ty: 19 }
+        ],
+        build(g) {
+          openLeft(g, 16, 20);
+          openRight(g, 16, 20);
+          fillRect(g, 0, 21, 48, 6, '#');          // continuous cozy safe floor!
+          fillRect(g, 17, 19, 10, 2, '#');         // Aspen's little platform
+          put(g, 34, 17, 'R');
+        }
+      });
+
+      // Room 4: The Summit — Ellen & the red Card Piece!
+      addRoom({
+        id: 'the_summit', num: '04', title: 'THE SUMMIT', gx: 3, gy: 0,
+        spawn: { tx: 4, ty: 20 },
+        isSummit: true,
+        npcs: [
+          { type: 'campfire', tx: 31, ty: 19 },
+          { type: 'ellen', tx: 35, ty: 19, text: 'RYAN! You made it!!' },
+          { type: 'card', tx: 28, ty: 17 }
+        ],
+        build(g) {
+          fillRect(g, 0, 0, COLS, ROWS, '.');
+          fillRect(g, 0, 21, 20, 6, '#');
+          fillRect(g, 20, 20, 8, 7, '#');
+          fillRect(g, 28, 19, 20, 8, '#');
+        }
+      });
+
+      return rooms;
+    }
+
+    // =================================================================
     // ROOM 0 (0, 0) — BASE CAMP
     // Teaches: run, jump, grab/climb, air dash. Optional Roll #1 high-mid.
     // Right exit: rows 19..23 (floor 24)
@@ -1236,6 +1310,16 @@
 
       P.animT += dt;
       if (P.spikeBounceCd > 0) P.spikeBounceCd = Math.max(0, P.spikeBounceCd - dt);
+      // Auto-refill dashes in air in kidMode so she never gets stuck!
+      if (diff.kidMode && P.dashTimer <= 0 && P.dashes < MAX_DASHES) {
+        P.kidDashRefill = (P.kidDashRefill || 0) + dt;
+        if (P.kidDashRefill >= 0.45) {
+          P.kidDashRefill = 0;
+          P.dashes = MAX_DASHES;
+        }
+      } else {
+        P.kidDashRefill = 0;
+      }
 
       // Update dynamic room objects (crumbles, crystals, springs, movers)
       updateRoomEntities(dt);
@@ -1450,7 +1534,7 @@
       // Interact with crystals, springs, rolls, NPCs, spikes
       checkInteractions(dt);
 
-      // Room edge transitions / pit death
+      // Room edge transitions / pit death (safety bounce clouds at bottom in kidMode!)
       if (P.x > G.W - 4) {
         if (!startTransition(1, 0)) P.x = G.W - 4;
       } else if (P.x < 4) {
@@ -1459,6 +1543,19 @@
         if (!startTransition(0, -1)) {
           if (!curRoom.isSummit) P.y = PH + 2;
         }
+      } else if (diff.kidMode && P.y > G.H - 18) {
+        // Invisible safety bounce cloud — never fall into a pit!
+        P.y = G.H - 18;
+        P.vy = -650;
+        P.dashTimer = 0;
+        P.climbing = false;
+        P.onGround = false;
+        P.dashes = MAX_DASHES;
+        P.stamina = MAX_STAMINA;
+        G.sfx('spring');
+        particles.emit(P.x, G.H - 14, {
+          count: 16, color: ['#ffffff', '#ff8ad8', '#cfe8ff'], speed: 150, angle: -Math.PI / 2, spread: Math.PI * 0.9, life: 0.45, size: 5
+        });
       } else if (P.y > G.H + 14) {
         if (!startTransition(0, 1)) killPlayer();
       }
@@ -2057,16 +2154,17 @@
     }
 
     function drawUI(c) {
-      // Room title banner (bottom-left, fades out cleanly)
+      // Room title banner (moves to top-left under HUD in kidMode so it never overlaps bottom banner)
       if (roomBanner.t > 0) {
         const a = Math.min(1, roomBanner.t * 1.5, (2.6 - roomBanner.t) * 4);
+        const by = diff.kidMode ? 44 : G.H - 34;
         c.save();
         c.globalAlpha = a * 0.6;
         const w = G.measure(roomBanner.text, 10) + 20;
         c.fillStyle = '#0d0c1d';
-        c.fillRect(12, G.H - 34, w, 24);
+        c.fillRect(12, by, w, 24);
         c.restore();
-        G.text(roomBanner.text, 22, G.H - 27, { size: 10, color: '#e6d8ff', alpha: a });
+        G.text(roomBanner.text, 22, by + 7, { size: 10, color: '#e6d8ff', alpha: a });
       }
       // Subtle dash pip indicator top-center
       const pipW = 10, gap = 6;
@@ -2078,6 +2176,25 @@
         c.fillRect(sx + i * (pipW + gap) - 1, 13, pipW + 2, 10);
         c.fillStyle = avail ? (MAX_DASHES >= 2 && P.dashes >= 2 ? '#ff66cc' : '#c4a465') : '#324863';
         c.fillRect(sx + i * (pipW + gap), 14, pipW, 8);
+      }
+
+      // Kid-Mode guidance arrows & instructions
+      if (diff.kidMode && !celebration && !transition) {
+        if (curRoom.id === 'base_camp') {
+          G.drawKidGuide(c, 'Hold RIGHT -> and press SPACE to jump!', G.W - 24, 20 * T);
+        } else if (curRoom.id === 'first_steps') {
+          G.drawKidGuide(c, 'Press C to dash through the air! Bounce on the spring ->', G.W - 24, 18 * T);
+        } else if (curRoom.id === 'aspens_ledge') {
+          if (!aspenMeowed) {
+            G.drawKidGuide(c, 'Walk RIGHT -> say hi to Aspen, then keep going right!', 22.5 * T, 18 * T);
+          } else {
+            G.drawKidGuide(c, 'Walk RIGHT -> to reach The Summit!', G.W - 24, 18 * T);
+          }
+        } else if (curRoom.isSummit) {
+          G.drawKidGuide(c, 'Jump to the red card by Ellen!', 28.5 * T, 17 * T);
+        } else {
+          G.drawKidGuide(c, 'Hold RIGHT -> and press SPACE to jump, C to dash!', G.W - 24, G.H / 2);
+        }
       }
     }
 

@@ -170,6 +170,16 @@
       { x: 4232, y: 200, w: 32, h: 240 }
     ];
 
+    // Kid-Mode: solid wooden bridges over all spike pits so Ryan can walk right across!
+    if (diff.kidMode) {
+      solids.push(
+        { x: 1100, y: 620, w: 138, h: 18, kind: 'bridge' },
+        { x: 1352, y: 616, w: 316, h: 18, kind: 'bridge' },
+        { x: 1794, y: 596, w: 174, h: 18, kind: 'bridge' },
+        { x: 3448, y: 620, w: 140, h: 18, kind: 'bridge' }
+      );
+    }
+
     // Spikes: {x, y, w, h} — lethal/damage on touch, pogo-able with down-slash!
     const spikes = [
       { x: 1110, y: 722, w: 118, h: 18 },
@@ -256,14 +266,14 @@
 
     const enemies = enemyDefs.map((d) => {
       if (d.type === 'crawler') {
-        const hp = Math.max(1, Math.round(2 * m));
+        const hp = diff.kidMode ? 1 : Math.max(1, Math.round(2 * m));
         return { ...d, spawnX: d.x, spawnY: d.y, w: 28, h: 18, vx: 58 * m, vy: 0, facing: 1, hp, maxHp: hp, hurtT: 0, dead: false, kbX: 0 };
       } else if (d.type === 'vengefly') {
-        const hp = Math.max(1, Math.round(2 * m));
+        const hp = diff.kidMode ? 1 : Math.max(1, Math.round(2 * m));
         return { ...d, spawnX: d.x, spawnY: d.y, w: 26, h: 22, vx: 0, vy: 0, facing: -1, hp, maxHp: hp, speed: 112 * m, aggro: false, hurtT: 0, dead: false, bobT: G.rand(0, 6) };
       } else {
         // Shielded Husk
-        const hp = Math.max(2, Math.round(4 * m));
+        const hp = diff.kidMode ? 1 : Math.max(2, Math.round(4 * m));
         return { ...d, spawnX: d.x, spawnY: d.y, w: 26, h: 42, vx: 0, vy: 0, facing: -1, hp, maxHp: hp, speed: 68 * m, hurtT: 0, dead: false, state: 'patrol', stateT: 0, kbX: 0 };
       }
     });
@@ -314,7 +324,7 @@
     const mom = { x: 460, y: 620, bought: false, talkT: 0, msg: '' };
 
     // Boss: The Frost Weaver
-    const bossMaxHp = Math.max(diff.kidMode ? 7 : 10, Math.round(30 * diff.bossHpMult));
+    const bossMaxHp = diff.kidMode ? 5 : Math.max(10, Math.round(30 * diff.bossHpMult));
     const boss = {
       active: false, triggered: false, defeated: false,
       gateY: 200, gateClosed: false,
@@ -371,6 +381,16 @@
 
     function hurtPlayer(dmg, srcX, fromSpike = false) {
       if (P.invuln > 0 || P.dead || P.god) return;
+      if (diff.kidMode) {
+        // 0 damage playful bounce in Super Easy — Ryan cannot die!
+        P.invuln = 0.85;
+        const dir = P.x < srcX ? -1 : 1;
+        P.vx = dir * 165;
+        P.vy = -210;
+        G.sfx('bounce');
+        parts.emit(P.x, P.y - 20, { count: 12, color: ['#ff8ad8', '#ffd23f', '#ffffff'], speed: 140, life: 0.4, size: 4, gravity: 180 });
+        return;
+      }
       P.masks = Math.max(0, P.masks - dmg);
       P.focusing = false; P.focusT = 0; P.focusHold = 0;
       P.dashT = 0;
@@ -469,7 +489,7 @@
       else if (distX > 360 && Math.random() < 0.45 && boss.lastMove !== 'lunge') pool = ['lunge', 'needle'];
       const pick = G.choice(pool);
       boss.lastMove = pick;
-      const spd = (boss.phase2 ? 0.78 : 1.0) * (diff.kidMode ? 1.55 : 1.0);
+      const spd = (boss.phase2 ? 0.78 : 1.0) * (diff.kidMode ? 1.95 : 1.0);
 
       if (pick === 'lunge') {
         boss.state = 'lunge_tell';
@@ -523,7 +543,7 @@
         parts.emit(boss.x, boss.y - 26, { count: 28, color: ['#ffffff', '#8be4ff', '#e84a5f'], speed: 240, life: 0.6, size: 4 });
       }
 
-      const spdMult = (boss.phase2 ? 1.24 : 1.0) * (diff.kidMode ? 0.72 : 1.0);
+      const spdMult = (boss.phase2 ? 1.24 : 1.0) * (diff.kidMode ? 0.45 : 1.0);
       boss.stateT -= dt;
 
       // Update thrown needle boomerang if active
@@ -903,8 +923,8 @@
           : { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h };
         if (G.aabb(box, er)) {
           P.slashHitIds.add(e);
-          // Shielded husk blocks frontal slashes while patrolling
-          const blocked = e.type === 'husk' && e.state === 'patrol' && P.slashDir === 'fwd' &&
+          // Shielded husk blocks frontal slashes while patrolling (never blocks in kidMode!)
+          const blocked = !diff.kidMode && e.type === 'husk' && e.state === 'patrol' && P.slashDir === 'fwd' &&
             ((P.x < e.x && e.facing < 0) || (P.x > e.x && e.facing > 0));
           if (blocked) {
             G.sfx('clink');
@@ -1270,7 +1290,19 @@
       const sx = Math.round(s.x - camX), sy = Math.round(s.y - camY);
       if (sx + s.w < -20 || sx > W + 20 || sy + s.h < -20 || sy > H + 20) return;
 
-      if (s.kind === 'plat') {
+      if (s.kind === 'bridge') {
+        // Warm wooden bridge planks (kidMode over spike pits)
+        c.fillStyle = '#6b4226';
+        c.fillRect(sx, sy, s.w, s.h);
+        c.fillStyle = '#a66e38';
+        c.fillRect(sx, sy, s.w, 5);
+        c.fillStyle = '#3d2414';
+        for (let bx = sx + 14; bx < sx + s.w - 6; bx += 18) {
+          c.fillRect(bx, sy, 2, s.h);
+        }
+        c.fillStyle = '#4a2e1a';
+        c.fillRect(sx, sy + s.h - 4, s.w, 4);
+      } else if (s.kind === 'plat') {
         c.fillStyle = '#172b40';
         c.fillRect(sx, sy, s.w, s.h);
         c.fillStyle = '#2d4e6e';
@@ -1853,9 +1885,9 @@
         c.restore();
       }
 
-      // --- Boss HP bar at bottom during fight
+      // --- Boss HP bar at bottom during fight (raised slightly in kidMode above guide banner)
       if (boss.active && !boss.defeated) {
-        const bw = 380, bh = 8, bx = W / 2 - bw / 2, by = H - 28;
+        const bw = 380, bh = 8, bx = W / 2 - bw / 2, by = diff.kidMode ? H - 74 : H - 28;
         c.fillStyle = 'rgba(4, 10, 20, 0.75)';
         c.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
         c.fillStyle = '#1b2d42';
@@ -1864,6 +1896,18 @@
         c.fillStyle = boss.phase2 ? '#e84a5f' : '#bfeaff';
         c.fillRect(bx, by, Math.round(bw * pct), bh);
         G.text('FROST WEAVER', W / 2, by - 16, { size: 8, align: 'center', color: '#d8eefc' });
+      }
+
+      // --- Kid-Mode Guidance Banner & Arrow
+      if (diff.kidMode && !completed) {
+        if (cardPiece && !cardPiece.picked) {
+          G.drawKidGuide(c, 'Yay!! Walk over to grab the red Card Piece!', cardPiece.x, cardPiece.y, camX, camY);
+        } else if (boss.active && !boss.defeated) {
+          const hitsWord = boss.hp === 1 ? '1 hit left!' : boss.hp + ' hits left!';
+          G.drawKidGuide(c, 'Press X near the boss to hit her! (' + hitsWord + ')', boss.x, boss.y - boss.h - 6, camX, camY);
+        } else if (!boss.defeated) {
+          G.drawKidGuide(c, 'Walk RIGHT -> and press X to swing your sword! (SPACE to jump)', 4480, 560, camX, camY);
+        }
       }
 
       // Screen flash overlay
