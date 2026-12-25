@@ -97,7 +97,7 @@
   // Build all rooms for the current difficulty
   function buildWorldRooms(diffId) {
     const isHard = diffId === 'hard' || diffId === 'steel';
-    const isEasy = diffId === 'easy';
+    const isEasy = diffId === 'easy' || diffId === 'supereasy';
     const rooms = [];
 
     const addRoom = (def) => {
@@ -851,6 +851,7 @@
       dead: false,
       deathTimer: 0,
       deathRings: [],
+      spikeBounceCd: 0,
       godMode: false
     };
 
@@ -1020,7 +1021,7 @@
           else if (ch === 'v') { sx += 3; sy += 0; sw = T - 6; sh = 8; }
           else if (ch === '<') { sx += T - 8; sy += 3; sw = 8; sh = T - 6; }
           else if (ch === '>') { sx += 0; sy += 3; sw = 8; sh = T - 6; }
-          if (hx < sx + sw && hx + hw > sx && hy < sy + sh && hy + hh > sy) return true;
+          if (hx < sx + sw && hx + hw > sx && hy < sy + sh && hy + hh > sy) return ch;
         }
       }
       return false;
@@ -1028,6 +1029,7 @@
 
     // ------------------------------------------------------------ Hair color & effects
     function getHairColor() {
+      if (P.dashes >= 3) return { hair: '#ff8ad8', hairDark: '#c74b9e' };
       if (P.dashes >= 2) return { hair: '#ff66cc', hairDark: '#b8308a' };
       if (P.dashes === 1) return { hair: G.CONFIG.ryan.colors.hair, hairDark: G.CONFIG.ryan.colors.hairDark };
       return { hair: '#5ec8ff', hairDark: '#2a7fb8' };
@@ -1233,6 +1235,7 @@
       }
 
       P.animT += dt;
+      if (P.spikeBounceCd > 0) P.spikeBounceCd = Math.max(0, P.spikeBounceCd - dt);
 
       // Update dynamic room objects (crumbles, crystals, springs, movers)
       updateRoomEntities(dt);
@@ -1725,8 +1728,27 @@
         }
       }
 
-      // Spikes
-      if (checkSpikeCollision()) killPlayer();
+      // Spikes (forgiving upward safety bounce with sparkle in kidMode!)
+      const spikeHit = checkSpikeCollision();
+      if (spikeHit) {
+        if (diff.kidMode) {
+          P.vy = spikeHit === 'v' ? 240 : -520;
+          P.dashTimer = 0;
+          P.climbing = false;
+          P.onGround = false;
+          P.dashes = MAX_DASHES;
+          P.stamina = MAX_STAMINA;
+          if (P.spikeBounceCd <= 0) {
+            P.spikeBounceCd = 0.28;
+            G.sfx('spring');
+            particles.emit(P.x, P.y - PH / 2, {
+              count: 14, color: ['#ff8ad8', '#ffd23f', '#ffffff'], speed: 150, angle: -Math.PI / 2, spread: Math.PI, life: 0.4, size: 4
+            });
+          }
+        } else {
+          killPlayer();
+        }
+      }
     }
 
     // ------------------------------------------------------------ Draw

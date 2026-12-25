@@ -314,7 +314,7 @@
     const mom = { x: 460, y: 620, bought: false, talkT: 0, msg: '' };
 
     // Boss: The Frost Weaver
-    const bossMaxHp = Math.max(10, Math.round(30 * diff.bossHpMult));
+    const bossMaxHp = Math.max(diff.kidMode ? 7 : 10, Math.round(30 * diff.bossHpMult));
     const boss = {
       active: false, triggered: false, defeated: false,
       gateY: 200, gateClosed: false,
@@ -469,7 +469,7 @@
       else if (distX > 360 && Math.random() < 0.45 && boss.lastMove !== 'lunge') pool = ['lunge', 'needle'];
       const pick = G.choice(pool);
       boss.lastMove = pick;
-      const spd = boss.phase2 ? 0.78 : 1.0;
+      const spd = (boss.phase2 ? 0.78 : 1.0) * (diff.kidMode ? 1.55 : 1.0);
 
       if (pick === 'lunge') {
         boss.state = 'lunge_tell';
@@ -523,7 +523,7 @@
         parts.emit(boss.x, boss.y - 26, { count: 28, color: ['#ffffff', '#8be4ff', '#e84a5f'], speed: 240, life: 0.6, size: 4 });
       }
 
-      const spdMult = boss.phase2 ? 1.24 : 1.0;
+      const spdMult = (boss.phase2 ? 1.24 : 1.0) * (diff.kidMode ? 0.72 : 1.0);
       boss.stateT -= dt;
 
       // Update thrown needle boomerang if active
@@ -961,6 +961,7 @@
       if (P.dashCd > 0) P.dashCd = Math.max(0, P.dashCd - dt);
       if (P.slashCd > 0) P.slashCd = Math.max(0, P.slashCd - dt);
       if (P.sitT > 0) P.sitT = Math.max(0, P.sitT - dt);
+      if (diff.kidMode && P.soul < 100) P.soul = Math.min(100, P.soul + 8 * dt);
 
       // Update dash afterimages
       for (const a of P.afterimages) a.life -= dt;
@@ -1126,11 +1127,22 @@
         }
       }
 
-      // Spikes collision
+      // Spikes collision (forgiving 0-damage bounce in kidMode!)
       const pr = playerRect();
       for (const sp of lv.spikes) {
         if (G.aabb(pr, sp)) {
-          hurtPlayer(1, sp.x + sp.w / 2, true);
+          if (diff.kidMode) {
+            P.vy = -440;
+            P.grounded = false;
+            P.canAirDash = true;
+            if (P.invuln <= 0) {
+              P.invuln = 0.35;
+              G.sfx('bounce');
+              parts.emit(P.x, sp.y, { count: 10, color: ['#ff8ad8', '#ffffff', '#a8e6ff'], speed: 140, angle: -Math.PI / 2, spread: 1.4, life: 0.35, size: 3 });
+            }
+          } else {
+            hurtPlayer(1, sp.x + sp.w / 2, true);
+          }
           break;
         }
       }
@@ -1173,10 +1185,11 @@
         mom.talkT = 4.0;
         return;
       }
+      const cost = diff.kidMode ? 2 : 5;
       const totalRolls = G.state.rolls + G.world.rolls;
-      if (mom.talkT > 0 && totalRolls >= 5) {
-        // Deduct 5 rolls: G.world.rolls first, negative-proof
-        let rem = 5;
+      if (mom.talkT > 0 && totalRolls >= cost) {
+        // Deduct rolls: G.world.rolls first, negative-proof
+        let rem = cost;
         const fromWorld = Math.min(Math.max(0, G.world.rolls), rem);
         G.world.rolls -= fromWorld;
         rem -= fromWorld;
@@ -1189,11 +1202,11 @@
         mom.msg = 'There you go! One fresh mask. Love you, sweetie!';
         mom.talkT = 4.2;
         parts.emit(P.x, P.y - 24, { count: 20, color: ['#ffffff', '#a8e6ff', '#ffd23f'], speed: 140, life: 0.6, size: 4 });
-      } else if (totalRolls >= 5) {
-        mom.msg = 'Rolls for a mask? Fair trade, sweetie. (Press UP again: 5 rolls -> +1 Max Mask)';
+      } else if (totalRolls >= cost) {
+        mom.msg = `Rolls for a mask? Fair trade, sweetie. (Press UP again: ${cost} rolls -> +1 Max Mask)`;
         mom.talkT = 5.5;
       } else {
-        mom.msg = 'Rolls for a mask? Fair trade, sweetie. Bring me 5 rolls (check cracked walls!).';
+        mom.msg = `Rolls for a mask? Fair trade, sweetie. Bring me ${cost} rolls (check cracked walls!).`;
         mom.talkT = 4.8;
       }
     }

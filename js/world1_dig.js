@@ -54,6 +54,7 @@
 
   // Recipes & hearts by difficulty
   const DIFF_CFG = {
+    supereasy: { copper: 1, iron: 1, gold: 1, hearts: 15, mineSpeed: 2.0 },
     easy:   { copper: 3, iron: 2, gold: 1, hearts: 10, mineSpeed: 1.35 },
     normal: { copper: 6, iron: 4, gold: 2, hearts: 5,  mineSpeed: 1.0  },
     hard:   { copper: 8, iron: 6, gold: 3, hearts: 4,  mineSpeed: 0.92 },
@@ -326,12 +327,18 @@
       placeVein(Math.floor(12 + rng() * (MW - 24)), Math.floor(43 + rng() * 14), GOLD, 3 + Math.floor(rng() * 3));
     }
 
-    // GUARANTEED reachable starter veins near both starter caves (especially shallow on Easy!)
-    const guaranteedCopper = [[81, 28], [82, 28], [81, 29], [118, 28], [119, 28], [118, 29], [90, 30], [91, 30], [110, 30], [111, 30]];
-    const guaranteedIron = diff.id === 'easy'
+    // GUARANTEED reachable starter veins near both starter caves (especially shallow on Easy / Super Easy!)
+    const guaranteedCopper = diff.kidMode
+      ? [[89, 25], [90, 25], [109, 25], [110, 25], [81, 28], [82, 28], [118, 28], [119, 28]]
+      : [[81, 28], [82, 28], [81, 29], [118, 28], [119, 28], [118, 29], [90, 30], [91, 30], [110, 30], [111, 30]];
+    const guaranteedIron = diff.kidMode
+      ? [[88, 26], [89, 26], [110, 26], [111, 26], [80, 30], [118, 30]]
+      : diff.id === 'easy'
       ? [[80, 32], [81, 32], [118, 32], [119, 32], [95, 34], [96, 34]]
       : [[77, 36], [78, 36], [77, 37], [120, 37], [121, 37], [120, 38], [98, 40], [99, 40]];
-    const guaranteedGold = diff.id === 'easy'
+    const guaranteedGold = diff.kidMode
+      ? [[87, 27], [88, 27], [111, 27], [112, 27], [82, 32], [117, 32]]
+      : diff.id === 'easy'
       ? [[82, 35], [83, 35], [117, 35], [118, 35]]
       : [[75, 45], [76, 45], [122, 46], [123, 46], [102, 48], [103, 48], [66, 49], [67, 49]];
 
@@ -983,10 +990,10 @@
       if (catMeowCooldown > 0) catMeowCooldown -= dt;
       if (catBubbleT > 0) catBubbleT -= dt;
 
-      // Gentle home healing when standing inside house
-      if (inHouse() && player.hp < player.maxHp) {
+      // Gentle home healing when standing inside house (or anywhere in kidMode!)
+      if ((inHouse() || diff.kidMode) && player.hp < player.maxHp) {
         player.healTimer += dt;
-        if (player.healTimer >= 2.2) {
+        if (player.healTimer >= (diff.kidMode ? 1.8 : 2.2)) {
           player.healTimer = 0;
           player.hp++;
           G.sfx('heal');
@@ -1093,13 +1100,22 @@
         moveEntity(player, dt, dropThrough);
       }
 
-      // Lava check (instant death)
+      // Lava check (bounces upward safely in kidMode, instant death otherwise)
       const ptxC = Math.floor(player.x / T);
       const ptyBot = Math.floor((player.y - 4) / T);
       if (!player.god && (getTile(ptxC, ptyBot) === LAVA || getTile(ptxC, ptyBot - 1) === LAVA)) {
-        particles.emit(player.x, player.y - 8, { count: 18, color: ['#ff5511', '#ffdd44'], speed: 150, life: 0.5, gravity: 200, size: 4 });
-        killPlayer();
-        return;
+        if (diff.kidMode) {
+          player.vy = -420;
+          player.onGround = false;
+          player.invuln = Math.max(player.invuln, 0.8);
+          G.sfx('spring');
+          particles.emit(player.x, player.y - 8, { count: 14, color: ['#ff8ad8', '#ffdd44', '#ffffff'], speed: 150, life: 0.45, gravity: 180, size: 4 });
+          addPopup(player.x, player.y - 44, 'BOING!', '#ff8ad8');
+        } else {
+          particles.emit(player.x, player.y - 8, { count: 18, color: ['#ff5511', '#ffdd44'], speed: 150, life: 0.5, gravity: 200, size: 4 });
+          killPlayer();
+          return;
+        }
       }
 
       // Pickaxe swing (combat + mining)
@@ -1157,7 +1173,7 @@
           const ebox = { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h };
           if (G.aabb(reach, ebox)) {
             player.hitEnemiesThisSwing.add(e);
-            const dmg = diff.id === 'easy' ? 2 : 1;
+            const dmg = (diff.id === 'easy' || diff.kidMode) ? 2 : 1;
             e.hp -= dmg;
             e.flash = 0.16;
             e.vx = player.facing * 190;
@@ -1832,20 +1848,22 @@
         G.text(s.val, sx + 22, hy0 + 19, { size: 8, color: s.done ? '#8dff9b' : '#ffffff', ctx });
       });
 
-      // Terraria Red Hearts (top-right, under difficulty label)
+      // Terraria Red Hearts (top-right, under difficulty label; wraps at 10 per row)
       const hSpr = G.makeSprite('t_heart', HEART_SPR, { R: '#e63946', L: '#ff99a8', B: '#ff5c6c', D: '#8c1d28' });
       const eSpr = G.makeSprite('t_heart_e', HEART_EMPTY_SPR, { D: '#3a2228' });
       const heartStep = 18;
       for (let i = 0; i < player.maxHp; i++) {
-        const hx = G.W - 18 - i * heartStep;
-        const hy = 46;
+        const row = Math.floor(i / 10);
+        const col = i % 10;
+        const hx = G.W - 18 - col * heartStep;
+        const hy = 46 + row * 18;
         G.drawSprite(ctx, i < player.hp ? hSpr : eSpr, hx, hy, 2, false);
       }
 
       // Day/Night status indicator under hearts
       const phaseTxt = isNight() ? '☾ NIGHT' : '☀ DAY';
       const phaseCol = isNight() ? '#9bb8ff' : '#ffe570';
-      G.text(phaseTxt, G.W - 12, 54, { size: 8, align: 'right', color: phaseCol, ctx });
+      G.text(phaseTxt, G.W - 12, player.maxHp > 10 ? 72 : 54, { size: 8, align: 'right', color: phaseCol, ctx });
 
       // Bottom-left objective hint
       let hint = 'Dig caves for Copper, Iron & Gold!';

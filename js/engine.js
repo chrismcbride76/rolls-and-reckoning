@@ -426,6 +426,10 @@
 
   // ------------------------------------------------------------ difficulty
   G.DIFFS = {
+    supereasy: { id: 'supereasy', label: 'Super Easy', color: '#ff8ad8', kidMode: true,
+              checkpointDensity: 'high', hkMasks: 15, bossHpMult: 0.25, bossDamage: 1, enemyMult: 0.3,
+              celesteDashes: 3, celesteStamina: 4.0, gameSpeed: 0.72, gdSpeed: 0.65, gdPractice: true,
+              rlGoals: 1, rlAI: 0.12, rlTime: 300, skipAfter: 1, restartWorldOnDeath: false, terrariaNightMult: 0.2 },
     easy:   { id: 'easy', label: 'Easy', color: '#6fd36f', checkpointDensity: 'high', hkMasks: 9, bossHpMult: 0.5, bossDamage: 1, enemyMult: 0.6,
               celesteDashes: 2, celesteStamina: 2.0, gameSpeed: 0.85, gdSpeed: 0.75, gdPractice: true, rlGoals: 1, rlAI: 0.3, rlTime: 180,
               skipAfter: 3, restartWorldOnDeath: false, terrariaNightMult: 0.5 },
@@ -468,7 +472,7 @@
     return false;
   };
   G.completeWorld = () => G.flow.completeWorld();
-  G.canSkip = () => { const sk = G.diff().skipAfter; return !!(sk && G.world.deaths >= sk); };
+  G.canSkip = () => { const d = G.diff(); if (d.kidMode) return true; const sk = d.skipAfter; return !!(sk && G.world.deaths >= sk); };
 
   // ---- toasts / shake / fades
   let toasts = [];

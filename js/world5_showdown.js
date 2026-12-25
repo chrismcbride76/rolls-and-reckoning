@@ -627,7 +627,7 @@
     ];
 
     // Mario Kart item box & active hazards
-    let itemBox = { active: false, x: ARENA.midX, y: ARENA.floor - 30, timer: 11, firstPickup: true };
+    let itemBox = { active: false, x: ARENA.midX, y: ARENA.floor - 30, timer: diff.kidMode ? 4 : 11, firstPickup: true };
     let shells = [];  // { x, y, vx, vy, owner, target, life }
     let bananas = []; // { x, y, owner, grace }
 
@@ -671,12 +671,12 @@
         overtime = false;
       }
       if (firstKickoff) {
-        sayAI('Ready to lose, Ryan?', 3.4);
+        sayAI(diff.kidMode ? 'Have fun! Kick the ball into my goal!' : 'Ready to lose, Ryan?', 3.4);
         firstKickoff = false;
       } else if (overtime) {
         sayAI('OVERTIME! Next goal wins!', 3.2);
       } else if (Math.random() < 0.45) {
-        sayAI("Bet you can't score without eating a roll first.", 3.2);
+        sayAI(diff.kidMode ? 'You are doing awesome!' : "Bet you can't score without eating a roll first.", 3.2);
       }
     }
 
@@ -1218,7 +1218,9 @@
       if (who === 'ryan') {
         ryanScore++;
         goalsScoredByRyan++;
-        const lines = ['Okay okay, lucky.', 'My controller lagged!', 'No way that went in...'];
+        const lines = diff.kidMode
+          ? ['YAY! Amazing goal!!', 'Whoa, you beat me! Great job!']
+          : ['Okay okay, lucky.', 'My controller lagged!', 'No way that went in...'];
         sayAI(lines[(ryanScore - 1) % lines.length], 3.0);
 
         // Spawn Golden Roll cue after Ryan's first goal (if not yet spawned)
@@ -1235,7 +1237,9 @@
         }
       } else {
         aiScore++;
-        const lines = ['What a save! What a save!', 'Calculated.', 'Too easy, bro!'];
+        const lines = diff.kidMode
+          ? ['Oops, my bad! You got the next one!', 'Good try! Go get it!']
+          : ['What a save! What a save!', 'Calculated.', 'Too easy, bro!'];
         sayAI(lines[(aiScore - 1) % lines.length], 3.0);
 
         // Check Sidepiece win!
@@ -1318,8 +1322,9 @@
           }
         }
 
-        // Easy AI occasionally hesitates or drifts
-        if (skill <= 0.35 && Math.random() < 0.28) {
+        // Easy / Super Easy AI occasionally hesitates or drifts
+        const hesitateChance = skill <= 0.2 ? 0.48 : (skill <= 0.35 ? 0.28 : 0);
+        if (hesitateChance > 0 && Math.random() < hesitateChance) {
           aiBrain.moveX = 0;
         } else {
           const dx = aiBrain.targetX - ai.x;
@@ -1493,12 +1498,22 @@
       // Banter timer
       banterTimer -= dt;
       if (banterTimer <= 0 && aiSpeech.timer <= 0) {
-        banterTimer = 18;
-        sayAI(G.choice([
+        banterTimer = diff.kidMode ? 12 : 18;
+        sayAI(G.choice(diff.kidMode ? [
+          'You can do it!',
+          'Awesome driving!',
+          'Whoa, nice boost!',
+          'Grab the ? box for a Blue Shell!'
+        ] : [
           "Bet you can't score without eating a roll first.",
           'Nice wheels, Ryan. Still losing tho.',
           'Watch the aerial, bro!'
         ]), 3.0);
+      }
+
+      // Passive fast boost regeneration for Ryan in kidMode!
+      if (diff.kidMode) {
+        ryan.boost = Math.min(100, ryan.boost + 24 * dt);
       }
 
       // Player input
@@ -1528,7 +1543,7 @@
         for (const car of [ryan, ai]) {
           if (car.boost < 99.5 && Math.abs(car.x - pad.x) < (pad.big ? 28 : 22) && car.y > ARENA.floor - 46) {
             car.boost = Math.min(100, car.boost + (pad.big ? 100 : 15));
-            pad.cd = pad.big ? 10 : 4;
+            pad.cd = (pad.big ? 10 : 4) * (diff.kidMode ? 0.4 : 1);
             if (car.id === 'ryan') G.sfx('pad');
             parts.emit(pad.x, ARENA.floor - 10, {
               count: pad.big ? 14 : 6,
@@ -1554,9 +1569,12 @@
           if (car.id === 'sidepiece' && diff.rlAI <= 0.35) continue; // Easy AI ignores items
           if (!car.item && G.dist(car.x, car.y, itemBox.x, itemBox.y) < 34) {
             itemBox.active = false;
-            itemBox.timer = 20;
-            // First pickup is guaranteed Blue Shell!
-            if (itemBox.firstPickup && car.id === 'ryan') {
+            itemBox.timer = diff.kidMode ? 7 : 20;
+            // First pickup (and all pickups in kidMode) is guaranteed Blue Shell!
+            if (diff.kidMode && car.id === 'ryan') {
+              car.item = 'shell';
+              itemBox.firstPickup = false;
+            } else if (itemBox.firstPickup && car.id === 'ryan') {
               car.item = 'shell';
               itemBox.firstPickup = false;
             } else {
@@ -1598,7 +1616,7 @@
           sh.target.onGround = false;
           sh.target.onSurface = 'air';
           if (sh.target.id === 'sidepiece') {
-            sayAI('BRO. Not the shell.', 3.2);
+            sayAI(diff.kidMode ? 'Whoa! Awesome Blue Shell!' : 'BRO. Not the shell.', 3.2);
           }
         }
       }

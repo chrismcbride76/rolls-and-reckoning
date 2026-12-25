@@ -79,18 +79,19 @@
 
   // ======================================================= DIFFICULTY
   const DIFF_INFO = [
+    ['supereasy', ['Made for 6-year-olds!', 'Super slow &', 'forgiving.', 'Hard to lose.', 'Skip anytime!']],
     ['easy', ['Relaxed and fun.', 'Lots of checkpoints,', 'extra health.', 'Skip a world after', '3 deaths.']],
     ['normal', ['Genuinely', 'challenging.', 'The way it was', 'meant to be played.']],
     ['hard', ['For a real gamer.', 'Fewer checkpoints,', 'faster, smarter', 'enemies.']],
     ['steel', ['Brutal.', 'Die once and the', 'WHOLE WORLD', 'restarts.', 'Good luck.']]
   ];
   function DifficultyScene() {
-    let sel = 1; const snow = makeSnow(60); let t = 0;
+    let sel = 2; const snow = makeSnow(60); let t = 0;
     return {
       update(dt) {
         t += dt; updSnow(snow, dt);
-        if (I.pressed('left')) { sel = (sel + 3) % 4; G.sfx('select'); }
-        if (I.pressed('right')) { sel = (sel + 1) % 4; G.sfx('select'); }
+        if (I.pressed('left')) { sel = (sel + 4) % 5; G.sfx('select'); }
+        if (I.pressed('right')) { sel = (sel + 1) % 5; G.sfx('select'); }
         if (I.pressed('back')) { G.sfx('back'); G.fade(() => G.setScene(TitleScene())); return; }
         if (I.pressed('confirm')) {
           G.sfx('confirm'); G.state = G.newState(DIFF_INFO[sel][0]); G.save();
@@ -100,14 +101,15 @@
       draw(c) {
         nightSky(c); drawSnow(c, snow);
         G.text('CHOOSE YOUR DIFFICULTY', W / 2, 50, { size: 22, align: 'center', color: '#ffffff' });
+        const w = 172, gap = 12, startX = 26;
         DIFF_INFO.forEach(([id, lines], i) => {
-          const d = G.DIFFS[id]; const x = 40 + i * 225, y = 120, w = 205, h = 300; const on = i === sel;
+          const d = G.DIFFS[id]; const x = startX + i * (w + gap), y = 120, h = 300; const on = i === sel;
           c.fillStyle = on ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.35)'; c.fillRect(x, y - (on ? 8 : 0), w, h);
           c.fillStyle = d.color; c.fillRect(x, y - (on ? 8 : 0), w, 6);
           if (on) { c.strokeStyle = d.color; c.lineWidth = 3; c.strokeRect(x, y - 8, w, h); }
           const yy = y - (on ? 8 : 0);
-          G.text(d.label.toUpperCase(), x + w / 2, yy + 26, { size: d.label.length > 6 ? 13 : 16, align: 'center', color: d.color });
-          lines.forEach((l, j) => G.text(l, x + w / 2, yy + 80 + j * 24, { size: 9, align: 'center', color: '#e0e4f8' }));
+          G.text(d.label.toUpperCase(), x + w / 2, yy + 26, { size: d.label.length > 6 ? 12 : 15, align: 'center', color: d.color });
+          lines.forEach((l, j) => G.text(l, x + w / 2, yy + 80 + j * 24, { size: l.length > 18 ? 7 : 8, align: 'center', color: '#e0e4f8' }));
         });
         G.text('\u2190 \u2192 choose    Enter select    Esc back', W / 2, 470, { size: 10, align: 'center', color: '#8890c0' });
       }

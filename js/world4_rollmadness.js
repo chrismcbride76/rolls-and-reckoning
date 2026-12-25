@@ -685,7 +685,7 @@
   function createScene() {
     const diff = G.diff();
     const isPractice = !!diff.gdPractice;
-    const isEasy = diff.id === 'easy';
+    const isEasy = diff.id === 'easy' || !!diff.kidMode;
     const level = buildLevel(diff.gdSpeed || 1, isEasy);
 
     const particles = new G.Particles();
@@ -708,6 +708,7 @@
     let dead = false;
     let deadTimer = 0;
     let steelFreeze = false;
+    let kidBubble = 0; // 1-second rainbow invincibility bubble in kidMode
     let won = false;
     let winTimer = 0;
     let completedFired = false;
@@ -768,6 +769,24 @@
 
     function killPlayer() {
       if (dead || won || (G.debug && G.debug.god)) return;
+      if (diff.kidMode) {
+        if (kidBubble > 0) return;
+        kidBubble = 1.0;
+        if (mode === 'cube') {
+          vy = -560 * gravDir;
+          grounded = false;
+        }
+        G.sfx('bounce');
+        particles.emit(px + PLAYER_SIZE / 2, py + PLAYER_SIZE / 2, {
+          count: 16,
+          color: ['#ff8ad8', '#ffd23f', '#4df3ff', '#6fd36f', '#ffffff'],
+          speed: 190,
+          life: 0.45,
+          size: 5,
+          gravity: 220
+        });
+        return;
+      }
       dead = true;
       deadTimer = 0;
       G.sfx('explode');
@@ -921,6 +940,7 @@
       update(dt) {
         particles.update(dt);
         if (screenFlash > 0) screenFlash = Math.max(0, screenFlash - dt * 2.5);
+        if (kidBubble > 0) kidBubble = Math.max(0, kidBubble - dt);
 
         if (won) {
           winTimer += dt;
@@ -1479,6 +1499,19 @@
           } else {
             drawRyanCube(c, sx, sy, PLAYER_SIZE, rot, pal.line);
           }
+          if (kidBubble > 0) {
+            const hue = Math.floor((G.time * 420) % 360);
+            c.save();
+            c.strokeStyle = `hsl(${hue}, 95%, 72%)`;
+            c.lineWidth = 3.5;
+            c.globalAlpha = 0.45 + 0.55 * Math.min(1, kidBubble * 2);
+            c.beginPath();
+            c.arc(sx, sy, PLAYER_SIZE * 0.78 + Math.sin(G.time * 18) * 2, 0, Math.PI * 2);
+            c.stroke();
+            c.fillStyle = `hsla(${(hue + 60) % 360}, 95%, 75%, 0.22)`;
+            c.fill();
+            c.restore();
+          }
         }
 
         // Portal flash
@@ -1514,8 +1547,8 @@
         if (G.world.golden) G.drawRoll(c, 110, 23, { scale: 1.3, golden: true });
 
         // Difficulty / Practice badge top-right
-        const tag = isPractice ? 'PRACTICE MODE' : diff.label.toUpperCase();
-        G.text(tag, G.W - 12, 14, { size: 9, align: 'right', color: isPractice ? '#55ff88' : diff.color });
+        const tag = diff.kidMode ? 'SUPER EASY' : (isPractice ? 'PRACTICE MODE' : diff.label.toUpperCase());
+        G.text(tag, G.W - 12, 14, { size: 9, align: 'right', color: diff.kidMode ? diff.color : (isPractice ? '#55ff88' : diff.color) });
 
         // Level Complete fanfare overlay
         if (won) {
