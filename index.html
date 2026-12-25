@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolls & Reckoning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #wrap { position: relative; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game"></canvas></div>
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<!-- worlds (each calls G.registerWorld) -->
+<script src="js/world1_dig.js"></script>
+<script src="js/world2_summit.js"></script>
+<script src="js/world3_depths.js"></script>
+<script src="js/world4_rollmadness.js"></script>
+<script src="js/world5_showdown.js"></script>
+<script src="js/card.js"></script>
+<!-- menus last: boots the game -->
+<script src="js/menus.js"></script>
+</body>
+</html>
