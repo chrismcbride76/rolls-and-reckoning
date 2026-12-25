@@ -151,8 +151,9 @@
       // Secret Golden Roll chamber (top right of Zone 3)
       { x: 2410, y: 270, w: 660, h: 26 },
       { x: 3045, y: 130, w: 35, h: 166 },
-      // Right-side platform & exit step
-      { x: 2850, y: 610, w: 155, h: 20, kind: 'plat' },
+      // Right-side platform & easy exit staircase
+      { x: 2850, y: 642, w: 155, h: 20, kind: 'plat' },
+      { x: 2945, y: 690, w: 68, h: 30 },
       { x: 3010, y: 660, w: 130, h: 160 },
 
       // --- Zone 4: The Shattered Bridge (3140 .. 4220)

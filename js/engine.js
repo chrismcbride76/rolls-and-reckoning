@@ -491,7 +491,7 @@
       const pw = Math.min(maxW + padX * 2, textW + padX * 2);
       const ph = lines.length * lineH + padY * 2 - 5;
       const px = Math.round(G.W / 2 - pw / 2);
-      const py = Math.round(G.H - ph - 10);
+      const py = Math.round(G.H - ph - 22);
       const r = 12;
 
       // Rounded pill background
